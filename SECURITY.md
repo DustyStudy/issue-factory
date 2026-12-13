@@ -2,6 +2,8 @@
 
 ## Reporting a vulnerability
 
+Report privately here: https://github.com/DustyStudy/issue-factory/security/advisories/new
+
 Please report security problems through GitHub's private vulnerability
 reporting ("Report a vulnerability" on the Security tab), not in a public
 issue. Include the workflow or script, the issue or input that triggered it,
