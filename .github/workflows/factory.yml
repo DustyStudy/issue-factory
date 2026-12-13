@@ -1,7 +1,7 @@
 name: Issue factory
 
 # Reusable workflow. A target repo calls it from a thin caller (see examples/target-caller.yml).
-# Stages: intake (no tools) -> build (API key, fresh runner) -> gate (no key, no token, fresh runner)
+# Stages: authorize (SHA pin, sender role) -> intake (no tools) -> build (API key, fresh runner) -> gate (no key, no token, fresh runner)
 # -> [build 2 -> gate 2, only after a gate failure] -> publish (clean checkout, push token) -> review.
 # Every step that holds the API key runs on a runner that never ran the gate. Patches and logs
 # move between jobs as artifacts, and publish re-checks the patch.
@@ -15,9 +15,13 @@ on:
         type: string
         default: scripts/factory/gate.sh
       factory_ref:
-        description: Tag or commit SHA of this repo whose scripts and prompts run. The caller owns the version, so set it to the same tag as the uses line.
+        description: Full 40-character commit SHA of this repo whose scripts and prompts run, the same SHA as the uses line. Tags and branches are refused, since they can move.
         type: string
         required: true
+      protected_paths:
+        description: Extra paths the change may not touch, one shell glob per line (* also matches /), for example "infra/*". Publish refuses a patch that touches one.
+        type: string
+        default: ""
       intake_budget:
         type: string
         default: "0.25"
@@ -48,9 +52,52 @@ concurrency:
 
 env:
   CLAUDE_CODE_VERSION: "2.1.317"
+  # No telemetry, error reports or update checks, so the key-holding jobs need only api.anthropic.com.
+  CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+
+# Egress in jobs that hold ANTHROPIC_API_KEY is blocked except for: github.com and api.github.com
+# (checkout, gh), registry.npmjs.org (Claude Code and its platform binary; install.cjs downloads
+# nothing), api.anthropic.com (the model), and, where artifacts move, the Actions results service
+# and its Azure blob storage. The gate jobs run target code with no key and stay on audit.
 
 jobs:
+  # Runs before anything else. Fails closed: a moving factory_ref or a sender without admin or
+  # maintain on the target stops the run before intake spends anything.
+  authorize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: block
+          allowed-endpoints: >
+            api.github.com:443
+
+      - name: Check factory_ref and the sender's role
+        env:
+          FACTORY_REF: ${{ inputs.factory_ref }}
+          SENDER: ${{ github.event.sender.login }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if ! [[ "$FACTORY_REF" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::factory_ref must be a full 40-character commit SHA, not a tag or branch: $FACTORY_REF"
+            exit 1
+          fi
+          role="$(gh api "repos/${GH_REPO}/collaborators/${SENDER}/permission" --jq .role_name)"
+          case "$role" in
+            admin|maintain) echo "$SENDER has role $role on $GH_REPO; starting." ;;
+            *)
+              echo "::error::$SENDER has role '$role' on $GH_REPO. Only admin or maintain can start the factory."
+              exit 1
+              ;;
+          esac
+
   intake:
+    needs: authorize
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -62,7 +109,12 @@ jobs:
       - name: Harden runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            registry.npmjs.org:443
+            api.anthropic.com:443
 
       - name: Checkout factory
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -115,7 +167,14 @@ jobs:
       - name: Harden runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            registry.npmjs.org:443
+            api.anthropic.com:443
+            results-receiver.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
 
       - name: Checkout target
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -131,26 +190,33 @@ jobs:
         with:
           repository: DustyStudy/issue-factory
           ref: ${{ inputs.factory_ref }}
-          path: factory
+          # Not ./factory: a target may have its own factory/ directory, which this would replace.
+          path: .factory-checkout
           persist-credentials: false
+
+      # The builder can write anywhere in the workspace. The scripts that run after it, and the
+      # settings and prompt it runs with, live outside it.
+      - name: Move factory out of the workspace
+        run: mv .factory-checkout "$RUNNER_TEMP/factory"
 
       - name: Install Claude Code
         run: npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
 
       - name: Implement, attempt 1 (API key, no tests run)
         env:
-          FACTORY_DIR: ${{ github.workspace }}/factory
+          FACTORY_DIR: ${{ runner.temp }}/factory
           GATE_PATH: ${{ inputs.gate_path }}
           ANTHROPIC_API_KEY: ${{ secrets.anthropic_api_key }}
           BUILDER_BUDGET: ${{ inputs.builder_budget }}
           ISSUE_TITLE: ${{ github.event.issue.title }}
           ISSUE_BODY: ${{ github.event.issue.body }}
-        run: bash factory/scripts/build.sh implement 1
+        run: bash "$FACTORY_DIR/scripts/build.sh" implement 1
 
       - name: Write patch, attempt 1 (no key)
         env:
+          FACTORY_DIR: ${{ runner.temp }}/factory
           BASE_SHA: ${{ steps.base.outputs.base }}
-        run: bash factory/scripts/build.sh diff 1
+        run: bash "$FACTORY_DIR/scripts/build.sh" diff 1
 
       - name: Upload patch, attempt 1
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -225,7 +291,14 @@ jobs:
       - name: Harden runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            registry.npmjs.org:443
+            api.anthropic.com:443
+            results-receiver.actions.githubusercontent.com:443
+            *.blob.core.windows.net:443
 
       - name: Checkout target at the base commit
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -256,27 +329,31 @@ jobs:
         with:
           repository: DustyStudy/issue-factory
           ref: ${{ inputs.factory_ref }}
-          path: factory
+          path: .factory-checkout
           persist-credentials: false
+
+      - name: Move factory out of the workspace
+        run: mv .factory-checkout "$RUNNER_TEMP/factory"
 
       - name: Install Claude Code
         run: npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
 
       - name: Implement, attempt 2 (API key, no tests run)
         env:
-          FACTORY_DIR: ${{ github.workspace }}/factory
+          FACTORY_DIR: ${{ runner.temp }}/factory
           GATE_PATH: ${{ inputs.gate_path }}
           GATE_LOG: ${{ runner.temp }}/in/gate-1.log
           ANTHROPIC_API_KEY: ${{ secrets.anthropic_api_key }}
           BUILDER_BUDGET: ${{ inputs.builder_budget }}
           ISSUE_TITLE: ${{ github.event.issue.title }}
           ISSUE_BODY: ${{ github.event.issue.body }}
-        run: bash factory/scripts/build.sh implement 2
+        run: bash "$FACTORY_DIR/scripts/build.sh" implement 2
 
       - name: Write patch, attempt 2 (no key)
         env:
+          FACTORY_DIR: ${{ runner.temp }}/factory
           BASE_SHA: ${{ needs.build.outputs.base }}
-        run: bash factory/scripts/build.sh diff 2
+        run: bash "$FACTORY_DIR/scripts/build.sh" diff 2
 
       - name: Upload patch, attempt 2
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -395,6 +472,8 @@ jobs:
           BASE_SHA: ${{ needs.build.outputs.base }}
           BASE_BRANCH: ${{ github.event.repository.default_branch }}
           PATCH: ${{ runner.temp }}/final/patch.diff
+          GATE_PATH: ${{ inputs.gate_path }}
+          PROTECTED_PATHS: ${{ inputs.protected_paths }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
           ISSUE_TITLE: ${{ github.event.issue.title }}
         run: bash factory/scripts/open-pr.sh
@@ -435,7 +514,12 @@ jobs:
       - name: Harden runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
-          egress-policy: audit
+          egress-policy: block
+          allowed-endpoints: >
+            github.com:443
+            api.github.com:443
+            registry.npmjs.org:443
+            api.anthropic.com:443
 
       - name: Checkout factory branch
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

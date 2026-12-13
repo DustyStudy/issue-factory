@@ -22,11 +22,14 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
-    # Hash-pinned to v2.1.3. zizmor requires a commit SHA here. factory_ref names the same release.
-    uses: DustyStudy/issue-factory/.github/workflows/factory.yml@dcce2eeb6ca18cbbb0c00b308a5e834661f60b8c # v2.1.3
+    # Hash-pinned to v2.2.1. zizmor requires a commit SHA here. factory_ref is the same SHA: a tag
+    # can move, and newer releases refuse anything but a 40-character SHA.
+    uses: DustyStudy/issue-factory/.github/workflows/factory.yml@a5e44fca05ca5c401145e43d0524ed5308c1c218 # v2.2.1
     with:
       gate_path: scripts/factory/gate.sh
-      factory_ref: v2.1.3
+      factory_ref: a5e44fca05ca5c401145e43d0524ed5308c1c218 # v2.2.1
+      # protected_paths: |   # optional, releases after v2.2.1: extra globs the change may not touch
+      #   infra/*
     secrets:
       anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
       # factory_pat: ${{ secrets.FACTORY_PAT }}   # optional: lets factory PRs trigger CI

@@ -4,6 +4,7 @@
 #   implement N   run the builder, attempt N. Holds ANTHROPIC_API_KEY. The builder has no shell
 #                 except ruff, and no git, gh or curl.
 #   diff N        write everything changed since BASE_SHA as a patch. No key, no token.
+# Both run from the factory copy in $RUNNER_TEMP, outside the workspace the builder can edit.
 # Runs from the target repo root. The workspace is the base commit plus any earlier patch.
 # Output: $RUNNER_TEMP/patch/patch.diff (diff) and $RUNNER_TEMP/builder-N.json (implement).
 set -euo pipefail
@@ -52,9 +53,8 @@ diff_patch() {
   : "${BASE_SHA:?}"
   mkdir -p "$RUNNER_TEMP/patch"
 
-  # The factory's own checkout sits inside the target workspace as a nested repo. Keep it out of
-  # `git add -A`, or it is committed as an embedded repo (gitlink) and breaks the PR.
-  printf '/factory/\n' >> "$(git rev-parse --git-path info/exclude)"
+  # The workflow moves the factory's checkout to $RUNNER_TEMP before the builder runs and runs this
+  # script from there, so nothing under ./factory is excluded: a builder write there shows in the PR.
   git add -A
 
   # Refuse to publish an embedded repository. A gitlink here would break the PR.

@@ -16,13 +16,14 @@ echo "Reviewing PR #$pr_number"
 # credentials, so a fresh fetch fails with "could not read Username".
 work="$(mktemp -d)"
 issue_body="${ISSUE_BODY:-}"
-# Write the diff to a file, then cut it. A pipe into `head` would kill git under pipefail on large diffs.
-git diff "origin/${BASE_BRANCH}...HEAD" > "$work/diff.patch"
+# Write the diff to a file. A pipe into `head` would kill git under pipefail on large diffs.
+# --text and --no-textconv: the branch's own .gitattributes must not hide a change as "Binary files differ".
+git diff --text --no-textconv --no-ext-diff "origin/${BASE_BRANCH}...HEAD" > "$work/diff.patch"
 {
   printf '=== ISSUE ===\n%s\n\n' "$ISSUE_TITLE"
   printf '%s' "${issue_body:0:4000}"
   printf '\n=== DIFF ===\n'
-  head -c 60000 "$work/diff.patch"
+  cat "$work/diff.patch"
 } > "$work/in.txt"
 
 # No tools at all, so the model cannot read the runner's files or environment. The reviewer judges
@@ -31,7 +32,17 @@ git diff "origin/${BASE_BRANCH}...HEAD" > "$work/diff.patch"
 verdict="NEEDS-HUMAN"
 summary="Reviewer could not produce a verdict."
 findings=""
-for attempt in 1 2; do
+# A PASS must cover the whole diff, since factory-ready can lead to an automatic merge. A diff over
+# the cap is not cut and reviewed in part: it goes to a person, with no model call.
+max_diff="${REVIEW_MAX_DIFF_BYTES:-60000}"
+[[ "$max_diff" =~ ^[0-9]+$ ]] || max_diff=60000
+diff_bytes="$(wc -c < "$work/diff.patch")"
+attempts="1 2"
+if [ "$diff_bytes" -gt "$max_diff" ]; then
+  summary="The diff is ${diff_bytes} bytes, over the ${max_diff}-byte review limit. It was not reviewed; a person must read it."
+  attempts=""
+fi
+for attempt in $attempts; do
   env -u GH_TOKEN claude -p "$(cat "$FACTORY_DIR/prompts/reviewer.md")" --bare \
     --model claude-haiku-5-5 --effort medium --tools "" \
     --max-turns 4 --max-budget-usd "${REVIEW_BUDGET:-0.5}" \
