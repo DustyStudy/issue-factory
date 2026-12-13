@@ -1,5 +1,7 @@
 # Issue factory
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/DustyStudy/issue-factory/badge)](https://scorecard.dev/viewer/?uri=github.com/DustyStudy/issue-factory)
+
 A GitHub Actions workflow that turns a labeled issue into a pull request. By default a person reviews and merges that PR. A repo can opt in to automatic merge after the review passes (see [Automatic merge](#automatic-merge)).
 
 This repo holds the reusable workflow, its scripts and its prompts. A target repo calls it from a thin caller file.
