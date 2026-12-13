@@ -51,7 +51,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  CLAUDE_CODE_VERSION: "2.1.317"
+  # The Claude Code version is pinned, with integrity hashes, in claude-code/package-lock.json.
   # No telemetry, error reports or update checks, so the key-holding jobs need only api.anthropic.com.
   CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
 
@@ -125,7 +125,11 @@ jobs:
           persist-credentials: false
 
       - name: Install Claude Code
-        run: npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+        env:
+          FACTORY_DIR: ${{ github.workspace }}/factory
+        run: |
+          npm ci --prefix "$FACTORY_DIR/claude-code" --no-audit --no-fund
+          echo "$FACTORY_DIR/claude-code/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Classify issue
         id: intake
@@ -200,7 +204,11 @@ jobs:
         run: mv .factory-checkout "$RUNNER_TEMP/factory"
 
       - name: Install Claude Code
-        run: npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+        env:
+          FACTORY_DIR: ${{ runner.temp }}/factory
+        run: |
+          npm ci --prefix "$FACTORY_DIR/claude-code" --no-audit --no-fund
+          echo "$FACTORY_DIR/claude-code/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Implement, attempt 1 (API key, no tests run)
         env:
@@ -336,7 +344,11 @@ jobs:
         run: mv .factory-checkout "$RUNNER_TEMP/factory"
 
       - name: Install Claude Code
-        run: npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+        env:
+          FACTORY_DIR: ${{ runner.temp }}/factory
+        run: |
+          npm ci --prefix "$FACTORY_DIR/claude-code" --no-audit --no-fund
+          echo "$FACTORY_DIR/claude-code/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Implement, attempt 2 (API key, no tests run)
         env:
@@ -537,7 +549,11 @@ jobs:
           persist-credentials: false
 
       - name: Install Claude Code
-        run: npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}"
+        env:
+          FACTORY_DIR: ${{ github.workspace }}/factory
+        run: |
+          npm ci --prefix "$FACTORY_DIR/claude-code" --no-audit --no-fund
+          echo "$FACTORY_DIR/claude-code/node_modules/.bin" >> "$GITHUB_PATH"
 
       - name: Review diff and label PR
         env:

@@ -150,5 +150,5 @@ To upgrade a target: review the diff between the old and new tags here, then get
 - One issue, one build, one review. No fix loop after a CHANGES review, which is deliberate to limit spend. A CHANGES review goes to a human.
 - A crash in any stage labels the issue or PR `needs-human`, so a failed run does not go silent.
 - PRs target the target repo's default branch, not a hardcoded `main`.
-- The Claude Code CLI is pinned to `CLAUDE_CODE_VERSION`. Bump it deliberately.
+- The Claude Code CLI is pinned, with integrity hashes, in `claude-code/package-lock.json` and installed with `npm ci`. Dependabot proposes bumps; review them deliberately.
 - This repo's own CI runs shellcheck, ruff, unit tests for `scripts/json_field.py`, the build chain tests in `tests/test_build.sh`, gitleaks and zizmor on each PR. The intake and review scripts have no automated tests.

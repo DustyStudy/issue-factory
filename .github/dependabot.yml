@@ -7,3 +7,17 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+  # Claude Code CLI, installed with npm ci from claude-code/package-lock.json.
+  - package-ecosystem: npm
+    directory: /claude-code
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+  # ruff for CI, hash-pinned in requirements-ci.txt (compiled from requirements-ci.in with uv).
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

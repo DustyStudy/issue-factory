@@ -31,7 +31,7 @@ jobs:
 
       - name: Ruff and compile
         run: |
-          pip install --quiet "ruff==0.16.9"
+          pip install --quiet --require-hashes -r requirements-ci.txt
           ruff check .
           python3 -m py_compile scripts/json_field.py
 
