@@ -41,6 +41,9 @@ jobs:
       - name: Build chain tests (diff, gate, publish against a local remote)
         run: bash tests/test_build.sh
 
+      - name: Review tests (diff size cap, gh and claude stubbed)
+        run: bash tests/test_review.sh
+
       - name: Validate JSON settings
         run: python3 -m json.tool builder-settings.json > /dev/null
 

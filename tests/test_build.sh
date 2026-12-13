@@ -8,10 +8,11 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 failures=0
 
-# run_case NAME CHANGE WANT_GATE WANT_PUBLISH
+# run_case NAME CHANGE WANT_GATE WANT_PUBLISH [WANT_IN_PATCH]
 # CHANGE is shell run in the repo in place of the builder. WANT_PUBLISH is pushed, refused or skipped.
+# WANT_IN_PATCH, if given, is a path the patch must contain.
 run_case() {
-  local name="$1" change="$2" want_gate="$3" want_publish="$4"
+  local name="$1" change="$2" want_gate="$3" want_publish="$4" want_in_patch="${5:-}"
   local t gate publish pr_status branch="factory/issue-7-1"
   t="$(mktemp -d)"
 
@@ -69,6 +70,7 @@ STUB
       cd "$t/pub"
       PATCH="$t/rt/patch/patch.diff" BASE_SHA="$base" BRANCH="$branch" BASE_BRANCH=main \
         ISSUE_NUMBER=7 ISSUE_TITLE="Test issue" GH_TOKEN=x GH_REPO=test/test \
+        GATE_PATH=./gate.sh PROTECTED_PATHS=$'\ninfra/*\n./secrets/\n' \
         GITHUB_OUTPUT="$t/pout" PATH="$t/bin:$PATH" bash "$here/scripts/open-pr.sh"
     ) > "$t/log3" 2>&1 || pr_status=$?
     if [ "$pr_status" -eq 0 ]; then
@@ -82,6 +84,10 @@ STUB
     if [ "$publish" = "refused" ] && [ -n "$(git ls-remote "$t/remote.git" "refs/heads/$branch")" ]; then
       publish="pushed-despite-refusal"
     fi
+  fi
+
+  if [ -n "$want_in_patch" ] && ! grep -qF "+++ b/$want_in_patch" "$t/rt/patch/patch.diff"; then
+    publish="$publish-without-$want_in_patch"
   fi
 
   if [ "$gate" = "$want_gate" ] && [ "$publish" = "$want_publish" ]; then
@@ -116,6 +122,32 @@ run_case "deleting a protected file is refused" \
 run_case "a hook in .git cannot block the diff or the publish" \
   'touch ok.txt; printf "#!/bin/sh\nexit 1\n" > .git/hooks/pre-commit; chmod +x .git/hooks/pre-commit' \
   pass pushed
+
+run_case "a root CODEOWNERS is refused" \
+  'echo "* @someone" > CODEOWNERS; touch ok.txt' pass refused
+
+run_case "a nested CODEOWNERS is refused" \
+  'mkdir -p docs; echo "* @someone" > docs/CODEOWNERS; touch ok.txt' pass refused
+
+# The gate runs from the base commit's snapshot, so it still passes; publish must refuse the edit.
+run_case "a change to the gate script is refused" \
+  'printf "true\n" > gate.sh; touch ok.txt' pass refused
+
+run_case "a caller's protected_paths glob is refused" \
+  'mkdir -p infra/net; echo x > infra/net/main.tf; touch ok.txt' pass refused
+
+run_case "a protected_paths entry written as ./dir/ is refused" \
+  'mkdir -p secrets/a; echo x > secrets/a/key.txt; touch ok.txt' pass refused
+
+run_case "a .gitattributes, which can hide a diff from the reviewer, is refused" \
+  'echo "*.py -diff" > .gitattributes; touch ok.txt' pass refused
+
+run_case "a path that only looks like a protected one is pushed" \
+  'mkdir -p docs; echo x > docs/CODEOWNERS.md; echo x > infrastructure.md; touch ok.txt' pass pushed
+
+# The factory checkout no longer sits in the workspace, so a write under factory/ is not hidden.
+run_case "a write under factory/ shows in the patch" \
+  'mkdir -p factory/scripts; echo x > factory/scripts/build.sh; touch ok.txt' pass pushed factory/scripts/build.sh
 
 if [ "$failures" -ne 0 ]; then
   echo "$failures case(s) failed" >&2

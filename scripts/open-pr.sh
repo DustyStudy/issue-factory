@@ -5,7 +5,7 @@
 # the patch, and the patch is checked here.
 set -euo pipefail
 : "${PATCH:?}" "${BASE_SHA:?}" "${BRANCH:?}" "${BASE_BRANCH:?}" "${ISSUE_NUMBER:?}" "${ISSUE_TITLE:?}" \
-  "${GH_TOKEN:?}" "${GH_REPO:?}" "${GITHUB_OUTPUT:?}"
+  "${GH_TOKEN:?}" "${GH_REPO:?}" "${GITHUB_OUTPUT:?}" "${GATE_PATH:?}"
 
 if [ ! -s "$PATCH" ]; then
   echo "The builder made no changes; nothing to publish." >&2
@@ -15,14 +15,35 @@ fi
 git switch -c "$BRANCH" "$BASE_SHA"
 git apply --index "$PATCH"
 
+# Protected: workflows and agent config, the factory's own scripts, CODEOWNERS and .gitattributes
+# (which can hide a diff from the reviewer) anywhere, the gate
+# itself, and any extra patterns the caller passes in PROTECTED_PATHS (one shell glob per line,
+# where * also matches /).
+gate="${GATE_PATH#./}"
+is_protected() {
+  local path="$1" pat
+  case "$path" in
+    .github/*|.claude/*|scripts/factory/*|CODEOWNERS|*/CODEOWNERS|.gitattributes|*/.gitattributes) return 0 ;;
+  esac
+  [ "$path" = "$gate" ] && return 0
+  while IFS= read -r pat; do
+    pat="${pat#./}"
+    pat="${pat#/}"
+    [ -n "$pat" ] || continue
+    # "infra/" means everything under infra.
+    case "$pat" in */) pat="${pat}*" ;; esac
+    # shellcheck disable=SC2254 # the caller's pattern is a glob on purpose
+    case "$path" in $pat) return 0 ;; esac
+  done <<<"${PROTECTED_PATHS:-}"
+  return 1
+}
+
 # -z keeps odd file names intact; --no-renames lists both sides of a rename.
 while IFS= read -r -d '' path; do
-  case "$path" in
-    .github/*|.claude/*|scripts/factory/*)
-      echo "Protected path in the change, refusing to publish: $path" >&2
-      exit 1
-      ;;
-  esac
+  if is_protected "$path"; then
+    echo "Protected path in the change, refusing to publish: $path" >&2
+    exit 1
+  fi
 done < <(git -c core.quotePath=false diff --cached --name-only -z --no-renames HEAD)
 
 git -c user.name=factory-bot -c user.email=factory-bot@users.noreply.github.com \

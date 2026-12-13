@@ -34,11 +34,11 @@ Off by default. A caller turns it on with one input:
 ```yaml
     with:
       gate_path: scripts/factory/gate.sh
-      factory_ref: v2.2.1
+      factory_ref: <same 40-character SHA as the uses line>
       auto_merge: true
 ```
 
-With it on, the factory squash-merges the PR only if the review labeled it `factory-ready`. If the merge fails, the PR gets `needs-human`. The merge uses `FACTORY_PAT` when the caller passes it, and the built-in token otherwise.
+With it on, the factory squash-merges the PR only if the review labeled it `factory-ready`. A diff over 60,000 bytes is never sent to the reviewer in part: it gets `needs-human`, so nothing merges that the reviewer did not see. If the merge fails, the PR gets `needs-human`. The merge uses `FACTORY_PAT` when the caller passes it, and the built-in token otherwise.
 
 Before turning it on for a repo, know what it removes: the only checks left are the target's gate and one reviewer call. A person no longer reads each change first. The reviewer has failed once on a clean change (a verdict was not produced), and a retry was added after that. Its PASS decisions have not been measured against past PRs.
 
@@ -63,7 +63,7 @@ The factory suits a team that has a test suite it trusts, a backlog of small, we
 
 **How this fits a corporate setup**
 
-- The owner of each target repo decides which issues get the `factory` label. Only the repo owner's label events start a run.
+- The owner of each target repo decides which issues get the `factory` label. Only label events from someone with admin or maintain on the repo start a run; the factory checks this itself, not only the caller's `if:`.
 - By default a person merges every PR. Keep branch protection and required reviews on `main`, as you would for any change. If a repo opts in to `auto_merge`, the factory merges after the review passes, so decide that policy with the repo's owners first.
 - Every step leaves an audit trail: the intake comment on the issue, the review comment on the PR, the job logs, and the PR itself.
 - A platform or developer-productivity team can own the caller file, the API key and the spend limits. Product teams only label issues.
@@ -92,6 +92,8 @@ gh secret set ANTHROPIC_API_KEY -R OWNER/REPO
 
 4. In the target, enable Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
 5. Recommended: a `FACTORY_PAT` secret, a fine-grained token with Contents and Pull requests read and write on the target only. Pass it as `factory_pat`. Without it, factory PRs do not show the target's CI checks. That was confirmed on the test target.
+   With it, the target's `pull_request` workflows run the builder's code with whatever secrets those workflows can read. Keep deploy and cloud secrets in protected environments that `factory/*` branches cannot use, or skip `factory/*` branches in workflows that hold secrets.
+6. Optional: `protected_paths`, extra paths the change may not touch, one shell glob per line (`*` also matches `/`), for example `infra/*`. Publish refuses a patch that touches one, on top of the built-in list.
 
 Add the `factory` label to an issue to start a run. The label is removed at intake, so re-add it to re-run.
 
@@ -101,21 +103,21 @@ This repo is public, so any target can call its reusable workflow without an acc
 
 ## Versions
 
-A target pins the factory in two places: the `uses:` line and the `factory_ref` input. Keep them on the same release.
+A target pins the factory in two places: the `uses:` line and the `factory_ref` input. Both take the same full commit SHA.
 
 - `uses:` must be a full commit SHA, `factory.yml@<sha> # vX.Y.Z`. The target's zizmor check rejects a tag here.
-- `factory_ref:` is the tag, `vX.Y.Z`, which names the same commit.
+- `factory_ref:` must be the same 40-character SHA. The factory refuses a tag or branch, since one can be moved to other code after you reviewed it. Releases up to v2.2.1 still accept a tag.
 
 Changes to this repo reach a target only when the target changes its pin.
 
-To upgrade a target: review the diff between the old and new tags here, then get the new commit with `git rev-parse vX.Y.Z^{commit}`. Change the SHA and comment on the `uses:` line, and change `factory_ref` to the new tag.
+To upgrade a target: review the diff between the old and new tags here, then get the new commit with `git rev-parse vX.Y.Z^{commit}`. Change the SHA and comment on the `uses:` line, and set `factory_ref` to the same SHA.
 
 ## Cost controls
 
 - Models follow Anthropic's "choosing a model" guidance: start on the cheapest model that can do the job, and escalate only when needed. Intake and review run on Haiku 5.5 (effort low and medium). The builder starts on Sonnet 5.5 (effort medium). Only the retry escalates to Opus 5.5, after a gate failure. The retry model is set in `scripts/build.sh`.
 - Each run has a dollar cap: `intake_budget`, `builder_budget` (per attempt), `review_budget`, set as inputs by the caller.
 - The builder gets two attempts and a turn limit. A second failure goes to a human. Each attempt and each gate runs on its own runner, which adds runner minutes but no tokens.
-- Issue text is cut to 8,000 characters. The diff is cut to 60,000.
+- Issue text is cut to 8,000 characters. A diff over 60,000 bytes is not reviewed: it goes to a person with no model call.
 - One run at a time per target (`concurrency`). Runs queue; they do not cancel each other.
 - Intake and review run with `--bare`, which skips CLAUDE.md, hooks and plugins. Each headless call pays a fixed startup cost. In a local probe with no tools, one Haiku call cost about $0.10 in cache writes.
 - Check `cost_usd=` in the job logs. The runs so far on the test target logged two small values, and I could not match them to steps, so the full cost per issue is not yet measured.
@@ -123,12 +125,14 @@ To upgrade a target: review the diff between the old and new tags here, then get
 ## Safety
 
 - Intake and review have no write tools and get no GitHub token. The reviewer has no tools at all: it judges the diff it is given.
-- The builder has no GitHub token and cannot run git, gh or curl. Its only shell tool is `ruff`, which runs no project code. `builder-settings.json` denies edits to `.git/`, `.github/`, `.claude/`, and `scripts/factory/`, and denies reads of `/proc` and `env` and `printenv`.
+- The builder has no GitHub token and cannot run git, gh or curl. Its only shell tool is `ruff`, which runs no project code. `builder-settings.json` denies edits to `.git/`, `.github/`, `.claude/`, `scripts/factory/` and `factory/`, and denies reads of `/proc` and `env` and `printenv`.
+- Before the builder runs, the factory's own checkout moves out of the workspace to `$RUNNER_TEMP`, and the patch step runs from there. The builder cannot change the scripts that run after it on the same runner. The settings also deny edits under the hosted runner's `_temp` and `_actions` folders. **Unverified:** that Claude Code at the pinned version keeps `Edit`/`Write` inside the working folder in `dontAsk` mode; the deny rules are the backstop.
+- Jobs that hold `ANTHROPIC_API_KEY` (intake, both builds, review) run harden-runner with `egress-policy: block`. They reach only GitHub, the npm registry, `api.anthropic.com`, and, in the build jobs, the Actions artifact service and its Azure blob storage. The gate and publish jobs stay on audit.
 - Every step that holds `ANTHROPIC_API_KEY` runs on a runner that never ran the gate. Each builder attempt is its own job. Patches and gate logs move between jobs as artifacts, not as files on disk.
 - The gate runs in a job with no API key and no token. The test code the builder wrote runs there, and nothing from that job is trusted afterward.
-- The publish job runs on a clean checkout of the base commit, with the push token. It applies the patch, refuses any change under `.github/`, `.claude/` or `scripts/factory/` (checked against the base commit, so a commit made in the workspace is caught too), commits with hooks off, and pushes. The push token never runs in a repo the gate touched.
+- The publish job runs on a clean checkout of the base commit, with the push token. It applies the patch, refuses any change under `.github/`, `.claude/` or `scripts/factory/`, to a `CODEOWNERS` or `.gitattributes` file anywhere, to the gate at `gate_path`, or to a caller's `protected_paths` (checked against the base commit, so a commit made in the workspace is caught too), commits with hooks off, and pushes. The push token never runs in a repo the gate touched.
 - The gate's snapshot is taken from the base commit, not the branch, so the builder cannot weaken the gate that judges it.
-- Only the repo owner's label events start a run.
+- Only label events from a user with admin or maintain on the target start a run. The factory's first job checks this, and refuses a `factory_ref` that is not a full SHA.
 - A run that stops for any reason labels the issue `needs-human` and comments once.
 - **Known limit:** test code runs as the runner user, which can read and write its own job's files. The protection is that no key or token is in that job and that its files never reach a key-holding job or the publish job. It does not stop the test code from making its own job's gate pass.
 - **Unverified:** the `Read(//proc/**)` deny uses Claude Code's absolute-path syntax at the pinned version. The reviewer has no tools, so it does not depend on that rule.
