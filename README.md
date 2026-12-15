@@ -77,7 +77,7 @@ Before you run this on a repo, check that your organization's policy allows the 
 - The issue title and body (cut to 8,000 characters).
 - The files the builder reads from the target repo.
 - The gate's output (the last part of its log).
-- The PR diff, when the reviewer runs (cut to 60,000 characters).
+- The PR diff, when the reviewer runs (a diff over 60,000 bytes is not sent; it goes to a person).
 
 The `ANTHROPIC_API_KEY` is a GitHub Actions secret on the target repo. Use a key dedicated to this, with a spend limit, and rotate it on your usual schedule.
 
@@ -95,7 +95,7 @@ gh secret set ANTHROPIC_API_KEY -R OWNER/REPO
 4. In the target, enable Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
 5. Recommended: a `FACTORY_PAT` secret, a fine-grained token with Contents and Pull requests read and write on the target only. Pass it as `factory_pat`. Without it, factory PRs do not show the target's CI checks. That was confirmed on the test target.
    With it, the target's `pull_request` workflows run the builder's code with whatever secrets those workflows can read. Keep deploy and cloud secrets in protected environments that `factory/*` branches cannot use, or skip `factory/*` branches in workflows that hold secrets.
-6. Optional: `protected_paths`, extra paths the change may not touch, one shell glob per line (`*` also matches `/`), for example `infra/*`. Publish refuses a patch that touches one, on top of the built-in list.
+6. Optional, releases after v2.2.1: `protected_paths`, extra paths the change may not touch, one shell glob per line (`*` also matches `/`), for example `infra/*`. Publish refuses a patch that touches one, on top of the built-in list.
 
 Add the `factory` label to an issue to start a run. The label is removed at intake, so re-add it to re-run.
 
@@ -108,7 +108,7 @@ This repo is public, so any target can call its reusable workflow without an acc
 A target pins the factory in two places: the `uses:` line and the `factory_ref` input. Both take the same full commit SHA.
 
 - `uses:` must be a full commit SHA, `factory.yml@<sha> # vX.Y.Z`. The target's zizmor check rejects a tag here.
-- `factory_ref:` must be the same 40-character SHA. The factory refuses a tag or branch, since one can be moved to other code after you reviewed it. Releases up to v2.2.1 still accept a tag.
+- `factory_ref:` must be the same 40-character SHA (releases after v2.2.1). Those releases refuse a tag or branch, since one can be moved to other code after you reviewed it. Releases up to v2.2.1 still accept a tag.
 
 Changes to this repo reach a target only when the target changes its pin.
 
@@ -132,9 +132,9 @@ To upgrade a target: review the diff between the old and new tags here, then get
 - Jobs that hold `ANTHROPIC_API_KEY` (intake, both builds, review) run harden-runner with `egress-policy: block`. They reach only GitHub, the npm registry, `api.anthropic.com`, and, in the build jobs, the Actions artifact service and its Azure blob storage. The gate and publish jobs stay on audit.
 - Every step that holds `ANTHROPIC_API_KEY` runs on a runner that never ran the gate. Each builder attempt is its own job. Patches and gate logs move between jobs as artifacts, not as files on disk.
 - The gate runs in a job with no API key and no token. The test code the builder wrote runs there, and nothing from that job is trusted afterward.
-- The publish job runs on a clean checkout of the base commit, with the push token. It applies the patch, refuses any change under `.github/`, `.claude/` or `scripts/factory/`, to a `CODEOWNERS` or `.gitattributes` file anywhere, to the gate at `gate_path`, or to a caller's `protected_paths` (checked against the base commit, so a commit made in the workspace is caught too), commits with hooks off, and pushes. The push token never runs in a repo the gate touched.
+- The publish job runs on a clean checkout of the base commit, with the push token. It applies the patch, refuses any change under `.github/`, `.claude/` or `scripts/factory/` (checked against the base commit, so a commit made in the workspace is caught too), commits, and pushes. Releases after v2.2.1 also refuse a change to a `CODEOWNERS` or `.gitattributes` file anywhere, to the gate at `gate_path`, or to a caller's `protected_paths`. The push token never runs in a repo the gate touched.
 - The gate's snapshot is taken from the base commit, not the branch, so the builder cannot weaken the gate that judges it.
-- Only label events from a user with admin or maintain on the target start a run. The factory's first job checks this, and refuses a `factory_ref` that is not a full SHA.
+- Only the repo owner's label events start a run. Releases after v2.2.1 accept label events from a user with admin or maintain on the target; the factory's first job checks this, and refuses a `factory_ref` that is not a full SHA.
 - A run that stops for any reason labels the issue `needs-human` and comments once.
 - **Known limit:** test code runs as the runner user, which can read and write its own job's files. The protection is that no key or token is in that job and that its files never reach a key-holding job or the publish job. It does not stop the test code from making its own job's gate pass.
 - **Unverified:** the `Read(//proc/**)` deny uses Claude Code's absolute-path syntax at the pinned version. The reviewer has no tools, so it does not depend on that rule.
@@ -151,4 +151,4 @@ To upgrade a target: review the diff between the old and new tags here, then get
 - A crash in any stage labels the issue or PR `needs-human`, so a failed run does not go silent.
 - PRs target the target repo's default branch, not a hardcoded `main`.
 - The Claude Code CLI is pinned, with integrity hashes, in `claude-code/package-lock.json` and installed with `npm ci`. Dependabot proposes bumps; review them deliberately.
-- This repo's own CI runs shellcheck, ruff, unit tests for `scripts/json_field.py`, the build chain tests in `tests/test_build.sh`, gitleaks and zizmor on each PR. The intake and review scripts have no automated tests.
+- This repo's own CI runs shellcheck, ruff, unit tests (`scripts/json_field.py` and the builder settings), the build chain tests in `tests/test_build.sh`, the review tests in `tests/test_review.sh`, gitleaks, zizmor and Trivy on each PR. The intake script has no automated tests.
