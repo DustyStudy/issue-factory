@@ -65,7 +65,7 @@ The factory suits a team that has a test suite it trusts, a backlog of small, we
 
 **How this fits a corporate setup**
 
-- The owner of each target repo decides which issues get the `factory` label. Only label events from someone with admin or maintain on the repo start a run; the factory checks this itself, not only the caller's `if:`.
+- The owner of each target repo decides which issues get the `factory` label. In releases after v2.2.1, only label events from someone with admin or maintain on the repo start a run; the factory checks this itself, not only the caller's `if:`. The example caller still limits runs to the repo owner.
 - By default a person merges every PR. Keep branch protection and required reviews on `main`, as you would for any change. If a repo opts in to `auto_merge`, the factory merges after the review passes, so decide that policy with the repo's owners first.
 - Every step leaves an audit trail: the intake comment on the issue, the review comment on the PR, the job logs, and the PR itself.
 - A platform or developer-productivity team can own the caller file, the API key and the spend limits. Product teams only label issues.
