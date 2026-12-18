@@ -1,0 +1,17 @@
+# Risky paths: the reusable workflow and CI, Claude settings and hooks, the checks that define
+# done, review rules, every factory script (they run with the API key or the push token), the
+# builder's settings and the agents' prompts, the tests that prove the publish and review guards,
+# and the dependency pins (Claude Code and ruff). Code-owner review is not required (solo repo);
+# this file documents what to read closely. Require it once a second maintainer exists.
+/.github/                       @DustyStudy
+/.claude/                       @DustyStudy
+/scripts/                       @DustyStudy
+/builder-settings.json          @DustyStudy
+/prompts/                       @DustyStudy
+/tests/                         @DustyStudy
+/REVIEW.md                      @DustyStudy
+/claude-code/package.json       @DustyStudy
+/claude-code/package-lock.json  @DustyStudy
+/requirements-ci.in             @DustyStudy
+/requirements-ci.txt            @DustyStudy
+/examples/target-caller.yml     @DustyStudy
