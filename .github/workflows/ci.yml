@@ -26,26 +26,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Shellcheck
-        run: shellcheck --severity=style scripts/*.sh
+      - name: Install ruff (hash-pinned)
+        run: pip install --quiet --require-hashes -r requirements-ci.txt
 
-      - name: Ruff and compile
-        run: |
-          pip install --quiet --require-hashes -r requirements-ci.txt
-          ruff check .
-          python3 -m py_compile scripts/json_field.py
-
-      - name: Unit tests
-        run: python3 -m unittest discover -s tests -v
-
-      - name: Build chain tests (diff, gate, publish against a local remote)
-        run: bash tests/test_build.sh
-
-      - name: Review tests (diff size cap, gh and claude stubbed)
-        run: bash tests/test_review.sh
-
-      - name: Validate JSON settings
-        run: python3 -m json.tool builder-settings.json > /dev/null
+      # Same script the Claude Stop hook runs: shellcheck, ruff, compile, unit tests, build chain
+      # and review tests (gh and claude stubbed), builder settings JSON.
+      - name: Checks (scripts/check.sh)
+        run: bash scripts/check.sh
 
   gitleaks:
     name: Secrets (Gitleaks)
