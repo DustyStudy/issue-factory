@@ -162,3 +162,7 @@ This section is about developing the factory itself, not about the factory's own
 - Deny rules there block Claude's Edit tool on `.claude/hooks/`, `.claude/settings*.json` and `scripts/check.sh`. They are a guardrail only: a shell command can still write those files, so CI is the real gate.
 - None of this reaches a factory run on another target. The factory's jobs run Claude from the target's workspace: intake and review also use `--bare`, which skips hooks, and the builder runs in the target checkout with `builder-settings.json` added, while the factory copy sits in `$RUNNER_TEMP`. Only if this repo were its own target would the builder load this `.claude/settings.json`: the deny rules would then also apply to the builder, and the hook would exit at once because the factory does not set `CLAUDE_CODE_REMOTE`.
 - `.github/CODEOWNERS` marks the risky paths and `REVIEW.md` holds the review rules for Claude Code Review and `/code-review`.
+
+## Pull requests to this repo
+
+[pr-risk-gate](https://github.com/DustyStudy/pr-risk-gate) rates each PR's diff and posts the `pr-risk-gate` check. A person merges.
