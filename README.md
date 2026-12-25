@@ -28,7 +28,7 @@ label `factory` added by the repo owner, in a target repo
   -> gate 1    no key, no token        target gate passes?     else -> build 2 (Opus, gate log)
   -> build 2   Opus, API key           writes a patch          (fresh runner, only after gate 1 fails)
   -> gate 2    no key, no token        target gate passes?     else -> needs-human
-  -> publish   clean checkout, token   protected paths? -> needs-human; else branch factory/issue-N, PR "Closes #N"
+  -> publish   clean checkout, token   protected paths? -> needs-human; else branch factory/issue-N-<run_id>, PR "Closes #N"
   -> review    Haiku, no tools         PASS -> factory-ready   else -> needs-human
   -> merge     a person (default)      or, with auto_merge: true, squash-merge on factory-ready
 ```
@@ -78,7 +78,7 @@ The factory suits a team that has a test suite it trusts, a backlog of small, we
 
 Before you run this on a repo, check that your organization's policy allows the data below to go to Anthropic's API:
 
-- The issue title and body (cut to 8,000 characters).
+- The issue title, and the issue body (cut to 8,000 characters, or 4,000 for the reviewer).
 - The files the builder reads from the target repo.
 - The gate's output (the last part of its log).
 - The PR diff, when the reviewer runs (a diff over 60,000 bytes is not sent; it goes to a person).
@@ -123,7 +123,7 @@ To upgrade a target: review the diff between the old and new tags here, then get
 - Models follow Anthropic's "choosing a model" guidance: start on the cheapest model that can do the job, and escalate only when needed. Intake and review run on Haiku 5.5 (effort low and medium). The builder starts on Sonnet 5.5 (effort medium). Only the retry escalates to Opus 5.5, after a gate failure. The retry model is set in `scripts/build.sh`.
 - Each run has a dollar cap: `intake_budget`, `builder_budget` (per attempt), `review_budget`, set as inputs by the caller.
 - The builder gets two attempts and a turn limit. A second failure goes to a human. Each attempt and each gate runs on its own runner, which adds runner minutes but no tokens.
-- Issue text is cut to 8,000 characters. A diff over 60,000 bytes is not reviewed: it goes to a person with no model call.
+- The issue body is cut to 8,000 characters (4,000 for the reviewer). A diff over 60,000 bytes is not reviewed: it goes to a person with no model call.
 - One run at a time per target (`concurrency`). Runs queue; they do not cancel each other.
 - Intake and review run with `--bare`, which skips CLAUDE.md, hooks and plugins. Each headless call pays a fixed startup cost. In a local probe with no tools, one Haiku call cost about $0.10 in cache writes.
 - Check `cost_usd=` in the job logs. The runs so far on the test target logged two small values, and I could not match them to steps, so the full cost per issue is not yet measured.
