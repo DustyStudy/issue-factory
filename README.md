@@ -8,6 +8,10 @@ This repo holds the reusable workflow, its scripts and its prompts. A target rep
 
 ## What it does
 
+A 47-second walkthrough (narrated, with captions):
+
+https://github.com/user-attachments/assets/9e685809-bf4f-47ae-93e1-5178e41536eb
+
 Applying the `factory` label starts the workflow. Three agents handle intake, implementation, and review. A separate publish step opens the pull request.
 
 1. **Intake** reads the issue and decides whether it is a clear, low-risk change a code repo can take. It posts its verdict as a comment on the issue.
