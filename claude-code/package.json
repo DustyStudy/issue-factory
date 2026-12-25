@@ -3,6 +3,6 @@
   "private": true,
   "description": "Pins the Claude Code CLI the factory jobs install with npm ci. Dependabot bumps it.",
   "dependencies": {
-    "@anthropic-ai/claude-code": "2.1.337"
+    "@anthropic-ai/claude-code": "2.1.346"
   }
 }
