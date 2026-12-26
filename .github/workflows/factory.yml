@@ -68,6 +68,8 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+    outputs:
+      refused: ${{ steps.check.outputs.refused }}
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -77,6 +79,7 @@ jobs:
             api.github.com:443
 
       - name: Check factory_ref and the sender's role
+        id: check
         env:
           FACTORY_REF: ${{ inputs.factory_ref }}
           SENDER: ${{ github.event.sender.login }}
@@ -85,6 +88,7 @@ jobs:
         run: |
           if ! [[ "$FACTORY_REF" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::factory_ref must be a full 40-character commit SHA, not a tag or branch: $FACTORY_REF"
+            echo "refused=ref" >> "$GITHUB_OUTPUT"
             exit 1
           fi
           role="$(gh api "repos/${GH_REPO}/collaborators/${SENDER}/permission" --jq .role_name)"
@@ -92,6 +96,7 @@ jobs:
             admin|maintain) echo "$SENDER has role $role on $GH_REPO; starting." ;;
             *)
               echo "::error::$SENDER has role '$role' on $GH_REPO. Only admin or maintain can start the factory."
+              echo "refused=role" >> "$GITHUB_OUTPUT"
               exit 1
               ;;
           esac
@@ -492,8 +497,8 @@ jobs:
 
   # One reporter for every run that did not open a PR, so a stopped run never goes silent.
   report:
-    needs: [build, gate-1, build-2, gate-2, publish]
-    if: ${{ always() && needs.build.result != 'skipped' && needs.publish.result != 'success' }}
+    needs: [authorize, build, gate-1, build-2, gate-2, publish]
+    if: ${{ always() && (needs.authorize.result == 'failure' || (needs.build.result != 'skipped' && needs.publish.result != 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -504,11 +509,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
+          AUTHORIZE: ${{ needs.authorize.result }}
+          REFUSED: ${{ needs.authorize.outputs.refused }}
           GATE_1: ${{ needs.gate-1.outputs.result }}
           GATE_2: ${{ needs.gate-2.outputs.result }}
         run: |
           gh label create needs-human --color D93F0B --description "Factory stopped; a person decides" --force
-          gh issue comment "$ISSUE_NUMBER" --body "Factory stopped without a PR. Gate result: attempt 1 ${GATE_1:-not run}, attempt 2 ${GATE_2:-not run}. Check the run log for the step that stopped. Needs a human."
+          if [ "$AUTHORIZE" = failure ]; then
+            case "$REFUSED" in
+              ref) why="\`factory_ref\` in the caller must be a full 40-character commit SHA, not a tag or branch. Set it to the same SHA as the \`uses:\` line." ;;
+              role) why="The person who added the label needs the admin or maintain role on this repo." ;;
+              *) why="The check of who started the run did not finish. The run log has the reason." ;;
+            esac
+            gh issue comment "$ISSUE_NUMBER" --body "Factory did not start. $why Then add the \`factory\` label again."
+            # Intake, which normally removes the start label, did not run.
+            gh issue edit "$ISSUE_NUMBER" --remove-label factory || true
+          else
+            gh issue comment "$ISSUE_NUMBER" --body "Factory stopped without a PR. Gate result: attempt 1 ${GATE_1:-not run}, attempt 2 ${GATE_2:-not run}. Check the run log for the step that stopped. Needs a human."
+          fi
           gh issue edit "$ISSUE_NUMBER" --add-label needs-human
 
   # Finds the PR from the branch name, not from publish's outputs. Those did not reach this job
