@@ -8,9 +8,32 @@ This repo holds the reusable workflow, its scripts and its prompts. A target rep
 
 ## What it does
 
-A 47-second walkthrough (narrated, with captions):
+A 109-second film (narrated):
 
-https://github.com/user-attachments/assets/9e685809-bf4f-47ae-93e1-5178e41536eb
+https://github.com/user-attachments/assets/02a8b0a4-9b4f-4197-9eb3-f07e5da37dbe
+
+<details>
+<summary>Transcript</summary>
+
+Small tasks. Clear tasks. And still, they eat up the day. So pick one. Add a label. And the line starts. This is Issue Factory. A labeled issue goes in. A pull request comes out.
+
+First, intake. An agent with no tools checks two things. Is the task clear? And is it low risk? This one asks for a new workflow. That's high risk, so it goes to a person.
+
+Next, build. On a fresh machine, Claude writes the change, and a test to go with it. Then, the gate. That's your repo's own check script. It's not an opinion. It's a pass. Or a fail. When it fails, a stronger model gets the log, and a second try. If that fails too, the line stops, and a person takes over.
+
+Now, look closer. Every step runs on its own machine. The step that writes the code holds an AI key. The step that runs it holds no key, and no token.
+
+Publish starts from a clean copy of your repo. If a change touches a protected path, it's refused.
+
+Then a separate agent, with no tools, reads the diff once. Its verdict is pass, or changes. And there it is. A pull request. By default, a person decides whether to merge. Automatic merge is opt-in, and off until you turn it on.
+
+Every step leaves a trail. The issue comment. The review. The job logs. And the pull request itself.
+
+It's young, and has only run on a test project. So start small, on code with tests you trust. The gate and one review are the only automated checks. Issue Factory. Free, and open source.
+
+The film shows v2.2.1. The issues, diffs, test output and comments come from public runs on [factory-test-target](https://github.com/DustyStudy/factory-test-target) (issues 28, 29 and 31, PR 34), shortened to fit. Cards marked as examples are made up, and the refused publish shows a case from the test suite.
+
+</details>
 
 Applying the `factory` label starts the workflow. Three agents handle intake, implementation, and review. A separate publish step opens the pull request.
 
