@@ -23,12 +23,13 @@ jobs:
       pull-requests: write
       issues: write
     # Hash-pinned to v2.2.1. zizmor requires a commit SHA here. factory_ref is the same SHA: a tag
-    # can move, and newer releases refuse anything but a 40-character SHA.
+    # can move, and v3.0.0 refuses anything but a 40-character SHA. For v3.0.0, replace both SHAs
+    # with the one in its release notes (a release cannot contain its own commit SHA).
     uses: DustyStudy/issue-factory/.github/workflows/factory.yml@a5e44fca05ca5c401145e43d0524ed5308c1c218 # v2.2.1
     with:
       gate_path: scripts/factory/gate.sh
       factory_ref: a5e44fca05ca5c401145e43d0524ed5308c1c218 # v2.2.1
-      # protected_paths: |   # optional, releases after v2.2.1: extra globs the change may not touch
+      # protected_paths: |   # optional, v3.0.0 and later: extra globs the change may not touch
       #   infra/*
     secrets:
       anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}

@@ -1,6 +1,6 @@
 # How it works
 
-> **Which version this describes.** This page describes `main`. The example caller pins v2.2.1, the latest release. [What v2.2.1 does not have yet](security-model.md#what-v221-does-not-have-yet) lists the differences.
+> **Which version this describes.** This page describes v3.0.0. [What v3.0.0 adds over v2.2.1](security-model.md#what-v300-adds-over-v221) lists the differences, and [Upgrade from v2](setup.md#upgrade-from-v2) covers the upgrade.
 
 Applying the `factory` label starts the workflow. Three agents handle intake, implementation, and review. A separate publish step opens the pull request.
 
@@ -23,7 +23,7 @@ label `factory` added by the repo owner, in a target repo
   -> merge     a person (default)      or, with auto_merge: true, squash-merge on factory-ready
 ```
 
-A run that stops for any reason labels the issue or PR `needs-human`, so a failed run does not go silent.
+Before intake, the `authorize` job checks who added the label and that `factory_ref` is a full commit SHA. A run it refuses shows only as a failed run in the Actions tab. A run that stops later labels the issue or PR `needs-human`.
 
 ## Who it's for, and what to use it for
 
@@ -46,7 +46,7 @@ The factory suits a team that has a test suite it trusts, a backlog of small, we
 
 **How this fits a corporate setup**
 
-- The owner of each target repo decides which issues get the `factory` label. In releases after v2.2.1, only label events from someone with admin or maintain on the repo start a run; the factory checks this itself, not only the caller's `if:`. The example caller still limits runs to the repo owner.
+- The owner of each target repo decides which issues get the `factory` label. Only label events from someone with admin or maintain on the repo start a run; the factory checks this itself, not only the caller's `if:`. The example caller still limits runs to the repo owner.
 - By default a person merges every PR. Keep branch protection and required reviews on `main`, as you would for any change. If a repo opts in to `auto_merge`, the factory merges after the review passes, so decide that policy with the repo's owners first.
 - Every step leaves an audit trail: the intake comment on the issue, the review comment on the PR, the job logs, and the PR itself.
 - A platform or developer-productivity team can own the caller file, the API key and the spend limits. Product teams only label issues.
@@ -56,7 +56,7 @@ The factory suits a team that has a test suite it trusts, a backlog of small, we
 - Models follow Anthropic's "choosing a model" guidance: start on the cheapest model that can do the job, and escalate only when needed. Intake and review run on Haiku 5.5 (effort low and medium). The builder starts on Sonnet 5.5 (effort medium). Only the retry escalates to Opus 5.5, after a gate failure. The retry model is set in `scripts/build.sh`.
 - Each run has a dollar cap: `intake_budget`, `builder_budget` (per attempt), `review_budget`, set as inputs by the caller.
 - The builder gets two attempts and a turn limit. A second failure goes to a human. Each attempt and each gate runs on its own runner, which adds runner minutes but no tokens.
-- The issue body is cut to 8,000 characters (4,000 for the reviewer). In releases after v2.2.1, a diff over 60,000 bytes is not reviewed: it goes to a person with no model call. v2.2.1 reviews the first 60,000 bytes.
+- The issue body is cut to 8,000 characters (4,000 for the reviewer). A diff over 60,000 bytes is not reviewed: it goes to a person with no model call.
 - One run at a time per target (`concurrency`). Runs queue; they do not cancel each other.
 - Intake and review run with `--bare`, which skips CLAUDE.md, hooks and plugins. Each headless call pays a fixed startup cost. In a local probe with no tools, one Haiku call cost about $0.10 in cache writes.
-- Check `cost_usd=` in the job logs. The runs so far on the test target logged two small values, and they could not be matched to steps, so the full cost per issue is not yet measured.
+- Check `cost_usd=` in the job logs. One v3.0.0 run on the test target, a two-line function with a test, cost about $0.07 in model spend, nearly all of it in the build. That is one small issue, not an average.
