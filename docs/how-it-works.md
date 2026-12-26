@@ -59,4 +59,4 @@ The factory suits a team that has a test suite it trusts, a backlog of small, we
 - The issue body is cut to 8,000 characters (4,000 for the reviewer). A diff over 60,000 bytes is not reviewed: it goes to a person with no model call.
 - One run at a time per target (`concurrency`). Runs queue; they do not cancel each other.
 - Intake and review run with `--bare`, which skips CLAUDE.md, hooks and plugins. Each headless call pays a fixed startup cost. In a local probe with no tools, one Haiku call cost about $0.10 in cache writes.
-- Check `cost_usd=` in the job logs. The runs so far on the test target logged two small values, and they could not be matched to steps, so the full cost per issue is not yet measured.
+- Check `cost_usd=` in the job logs. One v3.0.0 run on the test target, a two-line function with a test, cost about $0.07 in model spend, nearly all of it in the build. That is one small issue, not an average.

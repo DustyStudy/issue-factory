@@ -22,6 +22,11 @@ gh secret set ANTHROPIC_API_KEY -R OWNER/REPO
 
 Add the `factory` label to an issue to start a run. The label is removed at intake, so re-add it to re-run.
 
+If a run does not get going:
+
+- **The run fails at startup with "Event 'issues' is not allowed to trigger Actions workflows".** The target has an Actions policy that lists allowed events. Add `issues` to it.
+- **Intake says it could not classify a clear issue.** Check that the `ANTHROPIC_API_KEY` repository secret exists. A missing key gives this same comment.
+
 **In an organization repo**, change the caller's `if:` line. It compares the person who added the label with the repo owner, and there the owner is the organization, so it never matches. Name the people who may start a run, for example `github.event.label.name == 'factory' && contains(fromJSON('["alice","bob"]'), github.event.sender.login)`. Each of them also needs the admin or maintain role on the repo, which the factory checks itself.
 
 ## Inputs and secrets

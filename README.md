@@ -133,7 +133,7 @@ These are public runs of v2.2.1 on a [small test repo](https://github.com/DustyS
 | Issue asking for a new workflow | [Issue #28](https://github.com/DustyStudy/factory-test-target/issues/28): refused at intake as high risk |
 | Change that breaks a test | [Issue #29](https://github.com/DustyStudy/factory-test-target/issues/29): the gate failed twice, and no PR was opened |
 
-The protected-path refusal is covered by local tests only.
+The v3.0.0 code then took [issue #110](https://github.com/DustyStudy/factory-test-target/issues/110) to [PR #111](https://github.com/DustyStudy/factory-test-target/pull/111), with auto-merge off. The protected-path refusal is covered by local tests only.
 
 ## Good to know
 
