@@ -60,15 +60,13 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
-    uses: DustyStudy/issue-factory/.github/workflows/factory.yml@a5e44fca05ca5c401145e43d0524ed5308c1c218 # v2.2.1
+    uses: DustyStudy/issue-factory/.github/workflows/factory.yml@8ba785e3ca43357a737a1ea304b5adac1a5359c3 # v3.0.0
     with:
       gate_path: scripts/factory/gate.sh
-      factory_ref: a5e44fca05ca5c401145e43d0524ed5308c1c218 # v2.2.1
+      factory_ref: 8ba785e3ca43357a737a1ea304b5adac1a5359c3 # v3.0.0
     secrets:
       anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
-
-This copy still pins v2.2.1, because a release cannot contain its own commit SHA. For v3.0.0, replace both SHAs with the one in the [v3.0.0 release notes](https://github.com/DustyStudy/issue-factory/releases/tag/v3.0.0).
 
 **2.** Add your gate at `scripts/factory/gate.sh`. It is your own check script, and it must exit 0 only when the change is good. Here is [a working example](https://github.com/DustyStudy/factory-test-target/blob/main/scripts/factory/gate.sh).
 
