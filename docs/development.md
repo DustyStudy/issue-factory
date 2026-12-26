@@ -2,7 +2,7 @@
 
 This page is about developing the factory itself, not about its runs on a target.
 
-- This repo's own CI runs shellcheck, ruff, unit tests (`scripts/json_field.py` and the builder settings), the build chain tests in `tests/test_build.sh`, the review tests in `tests/test_review.sh`, gitleaks, zizmor and Trivy on each PR. The first six run through `scripts/check.sh`. The intake script has no automated tests.
+- This repo's own CI runs shellcheck, ruff, unit tests (`scripts/json_field.py`, the builder settings, and the sender check and stop messages in `tests/test_stop_messages.py`), the build chain tests in `tests/test_build.sh`, the review tests in `tests/test_review.sh`, gitleaks, zizmor and Trivy on each PR. The first six run through `scripts/check.sh`.
 - `bash scripts/check.sh` runs the checks that define done: shellcheck, ruff, compile, unit tests, the build chain and review tests (gh and claude stubbed, no network), and the builder settings JSON. It prints output only for failing checks and exits non-zero on failure. CI's `Lint (shellcheck, ruff, compile)` job runs the same script. Gitleaks, zizmor and Trivy stay CI-only. It needs bash, git, jq, shellcheck, python3 and ruff (`pip install --require-hashes -r requirements-ci.txt`); a cloud environment's setup script must install them.
 - `.claude/settings.json` adds a Stop hook (`.claude/hooks/on-stop.sh`) that runs `scripts/check.sh` before Claude ends a turn, only in cloud sessions (`CLAUDE_CODE_REMOTE=true`). On failure it hands Claude the output to fix, and gives up after 3 tries.
 - Deny rules there block Claude's Edit tool on `.claude/hooks/`, `.claude/settings*.json` and `scripts/check.sh`. They are a guardrail only: a shell command can still write those files, so CI is the real gate.

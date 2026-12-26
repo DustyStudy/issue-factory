@@ -25,7 +25,7 @@ Add the `factory` label to an issue to start a run. The label is removed at inta
 If a run does not get going:
 
 - **The run fails at startup with "Event 'issues' is not allowed to trigger Actions workflows".** The target has an Actions policy that lists allowed events. Add `issues` to it.
-- **Intake says it could not classify a clear issue.** Check that the `ANTHROPIC_API_KEY` repository secret exists. A missing key gives this same comment.
+- **Intake says it could not classify a clear issue.** Check that the `ANTHROPIC_API_KEY` repository secret exists. In v3.0.0 a missing key gives this same comment. Releases after v3.0.0 name the missing key.
 
 **In an organization repo**, change the caller's `if:` line. It compares the person who added the label with the repo owner, and there the owner is the organization, so it never matches. Name the people who may start a run, for example `github.event.label.name == 'factory' && contains(fromJSON('["alice","bob"]'), github.event.sender.login)`. Each of them also needs the admin or maintain role on the repo, which the factory checks itself.
 
@@ -76,7 +76,7 @@ To upgrade a target: review the diff between the old and new tags here, then get
 
 Every caller must:
 
-1. Set both the `uses:` SHA and `factory_ref` to the v3.0.0 commit SHA. A tag or branch in `factory_ref` stops the run. The refusal shows only in the Actions tab, not on the issue.
+1. Set both the `uses:` SHA and `factory_ref` to the v3.0.0 commit SHA. A tag or branch in `factory_ref` stops the run. In v3.0.0 the refusal shows only in the Actions tab. Releases after v3.0.0 also explain it on the issue.
 2. Check that everyone who adds the label has the admin or maintain role on the target. Anyone else is refused, including people with write access, custom roles and bots.
 
 These also behave differently, with nothing to change in the caller:

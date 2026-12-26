@@ -9,7 +9,7 @@
 - Not verified live: the publish-level protected-path refusal. Intake and the builder's deny rules block those requests before publish, so only the local tests in `tests/test_build.sh` exercise that check. The factory has not yet run on a production codebase.
 - The intake and review verdicts have not been measured against past issues and PRs. There is no eval set yet. Run both on known outcomes before you trust them.
 - One issue, one build, one review. No fix loop after a CHANGES review, which is deliberate to limit spend. A CHANGES review goes to a human.
-- A crash in any stage after `authorize` labels the issue or PR `needs-human`. A run that `authorize` refuses (a tag in `factory_ref`, or a sender without admin or maintain) shows only as a failed run in the Actions tab.
+- A crash in any stage labels the issue or PR `needs-human`. In releases after v3.0.0 this includes a run that `authorize` refuses (a tag in `factory_ref`, or a sender without admin or maintain); in v3.0.0 that shows only as a failed run in the Actions tab. The comment on a refused run has local tests but no live run yet.
 - PRs target the target repo's default branch, not a hardcoded `main`.
 - The Claude Code CLI is pinned, with integrity hashes, in `claude-code/package-lock.json` and installed with `npm ci`. Dependabot proposes bumps; review them deliberately.
-- The intake script has no automated tests.
+- Automated tests cover the intake script's missing-key and proceed paths only, with the model stubbed.
