@@ -68,6 +68,8 @@ jobs:
       anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
+This copy still pins v2.2.1, because a release cannot contain its own commit SHA. For v3.0.0, replace both SHAs with the one in the [v3.0.0 release notes](https://github.com/DustyStudy/issue-factory/releases/tag/v3.0.0).
+
 **2.** Add your gate at `scripts/factory/gate.sh`. It is your own check script, and it must exit 0 only when the change is good. Here is [a working example](https://github.com/DustyStudy/factory-test-target/blob/main/scripts/factory/gate.sh).
 
 **3.** Create the label and store a dedicated API key with a spend limit:
@@ -96,7 +98,7 @@ The caller above accepts the label only from the account that owns the repo. [Fu
 - **Clear the small tasks.** Hand over a small feature that follows an existing pattern, a bug fix with a test, missing unit tests, or a tight refactor.
 - **Your checks decide.** No PR opens until your own gate script passes. The builder gets two attempts, then a person takes over.
 - **You keep the merge button.** [Automatic merge](docs/setup.md#automatic-merge) is opt-in and off until you set `auto_merge: true`.
-- **Risky work goes to a person.** Intake stops unclear or high-risk issues before any code is written. Changes under `.github/`, `.claude/` or `scripts/factory/` are refused at publish.
+- **Risky work goes to a person.** Intake stops unclear or high-risk issues before any code is written. Changes to workflows, `CODEOWNERS`, the gate or your own [`protected_paths`](docs/setup.md#inputs-and-secrets) are refused at publish.
 - **Keys stay away from generated code.** The job that runs the new code holds no API key and is given no token. The agents get no GitHub token.
 - **Costs are capped.** Every model call has a dollar limit, and one issue runs at a time.
 - **Every step leaves a trail.** You get comments on the issue and PR, job logs, and a `needs-human` label when a run stops.
@@ -137,10 +139,10 @@ The protected-path refusal is covered by local tests only.
 
 - **It is young.** It has not run on a production codebase. Reviewer accuracy has not been measured, and intake verdicts have not been checked against past issues. Start small, on code with tests you trust.
 - **Your code goes to Anthropic's API.** That means the issue text, the files the builder reads, the end of the gate's log and the PR diff. [See exactly what is sent](docs/security-model.md#data-and-approvals).
-- **With auto-merge on, nobody reads the change first.** Your gate and one AI review are the only checks left. v2.2.1 reviews only the first 60,000 bytes of a diff.
+- **With auto-merge on, nobody reads the change first.** Your gate and one AI review are the only checks left. A diff over 60,000 bytes goes to a person instead of the reviewer. In v2.2.1 the reviewer saw only the first 60,000 bytes, so upgrade if you use auto-merge.
 - **Cost has caps, not yet a measured average.** The defaults are $0.25 for intake, $2 per build attempt (up to two) and $0.50 per review attempt (up to two), plus runner minutes. You can [change them](docs/setup.md#inputs-and-secrets).
 - **Keep it off sensitive work.** Don't use it for CI, infrastructure, IAM, encryption or credentials, even though intake is told to stop those.
-- **`main` is ahead of the release.** Blocked network egress, a role check on who can start a run, and your own `protected_paths` are on `main` but [not in v2.2.1](docs/security-model.md#what-v221-does-not-have-yet).
+- **v3.0.0 needs a caller change.** `factory_ref` must be a full commit SHA, and only someone with admin or maintain can start a run. See [Upgrade from v2](docs/setup.md#upgrade-from-v2).
 
 Read the full [status and known gaps](docs/status.md).
 
