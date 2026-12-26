@@ -104,7 +104,7 @@ The caller above accepts the label only from the account that owns the repo. [Fu
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
   I[Issue labeled<br/>factory] --> N{Intake<br/>clear and low risk?}
   N -->|yes| B[Build<br/>Claude writes a patch]
   B --> G{Gate<br/>your check script}
