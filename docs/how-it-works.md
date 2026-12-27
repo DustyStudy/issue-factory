@@ -1,6 +1,6 @@
 # How it works
 
-> **Which version this describes.** This page describes v3.0.0. [What v3.0.0 adds over v2.2.1](security-model.md#what-v300-adds-over-v221) lists the differences, and [Upgrade from v2](setup.md#upgrade-from-v2) covers the upgrade.
+> **Which version this describes.** This page describes v3.0.1. [What v3.0.0 adds over v2.2.1](security-model.md#what-v300-adds-over-v221) lists the differences, and [Upgrade from v2](setup.md#upgrade-from-v2) covers the upgrade.
 
 Applying the `factory` label starts the workflow. Three agents handle intake, implementation, and review. A separate publish step opens the pull request.
 
