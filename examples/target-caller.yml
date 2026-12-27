@@ -22,12 +22,12 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
-    # Hash-pinned to v3.0.0. zizmor requires a commit SHA here. factory_ref is the same SHA: a tag
+    # Hash-pinned to v3.0.1. zizmor requires a commit SHA here. factory_ref is the same SHA: a tag
     # can move, and the factory refuses anything but a 40-character SHA.
-    uses: DustyStudy/issue-factory/.github/workflows/factory.yml@8ba785e3ca43357a737a1ea304b5adac1a5359c3 # v3.0.0
+    uses: DustyStudy/issue-factory/.github/workflows/factory.yml@9f25d8b51cf372663926577edc1f261f47af437d # v3.0.1
     with:
       gate_path: scripts/factory/gate.sh
-      factory_ref: 8ba785e3ca43357a737a1ea304b5adac1a5359c3 # v3.0.0
+      factory_ref: 9f25d8b51cf372663926577edc1f261f47af437d # v3.0.1
       # protected_paths: |   # optional, v3.0.0 and later: extra globs the change may not touch
       #   infra/*
     secrets:
