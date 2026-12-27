@@ -68,6 +68,8 @@ jobs:
       anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
 
+This copy pins v3.0.0, because a release cannot contain its own commit SHA. v3.0.1 also says why on the issue when a run cannot start. To use it, replace both SHAs with the one in the [v3.0.1 release notes](https://github.com/DustyStudy/issue-factory/releases/tag/v3.0.1).
+
 **2.** Add your gate at `scripts/factory/gate.sh`. It is your own check script, and it must exit 0 only when the change is good. Here is [a working example](https://github.com/DustyStudy/factory-test-target/blob/main/scripts/factory/gate.sh).
 
 **3.** Create the label and store a dedicated API key with a spend limit:
@@ -140,7 +142,7 @@ The v3.0.0 code then took [issue #110](https://github.com/DustyStudy/factory-tes
 - **With auto-merge on, nobody reads the change first.** Your gate and one AI review are the only checks left. A diff over 60,000 bytes goes to a person instead of the reviewer. In v2.2.1 the reviewer saw only the first 60,000 bytes, so upgrade if you use auto-merge.
 - **Cost has caps, not yet a measured average.** The defaults are $0.25 for intake, $2 per build attempt (up to two) and $0.50 per review attempt (up to two), plus runner minutes. You can [change them](docs/setup.md#inputs-and-secrets).
 - **Keep it off sensitive work.** Don't use it for CI, infrastructure, IAM, encryption or credentials, even though intake is told to stop those.
-- **v3.0.0 needs a caller change.** `factory_ref` must be a full commit SHA, and only someone with admin or maintain can start a run. See [Upgrade from v2](docs/setup.md#upgrade-from-v2).
+- **Moving from v2 to v3 needs a caller change.** `factory_ref` must be a full commit SHA, and only someone with admin or maintain can start a run. See [Upgrade from v2](docs/setup.md#upgrade-from-v2).
 
 Read the full [status and known gaps](docs/status.md).
 

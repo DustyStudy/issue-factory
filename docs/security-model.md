@@ -1,6 +1,6 @@
 # Data and security model
 
-This page describes v3.0.0. To report a vulnerability, see [SECURITY.md](../SECURITY.md).
+This page describes v3.0.1. To report a vulnerability, see [SECURITY.md](../SECURITY.md).
 
 ## What v3.0.0 adds over v2.2.1
 
