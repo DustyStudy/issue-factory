@@ -23,7 +23,7 @@ label `factory` added by the repo owner, in a target repo
   -> merge     a person (default)      or, with auto_merge: true, squash-merge on factory-ready
 ```
 
-Before intake, the `authorize` job checks who added the label and that `factory_ref` is a full commit SHA. A run that stops, there or later, labels the issue or PR `needs-human` and says why. In v3.0.0 a run refused by `authorize` shows only as a failed run in the Actions tab.
+Before intake, the `authorize` job checks who added the label and that `factory_ref` is a full commit SHA. A run that stops, there or later, labels the issue or PR `needs-human`. Most stops also leave a comment with the reason, or with the gate results and a pointer to the run log. A crashed review job or a failed automatic merge only labels the PR, so check the run log. In v3.0.0 a run refused by `authorize` shows only as a failed run in the Actions tab.
 
 ## Who it's for, and what to use it for
 
