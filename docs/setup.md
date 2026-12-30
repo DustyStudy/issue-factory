@@ -59,7 +59,7 @@ Off by default. A caller turns it on with one input:
 
 With it on, the factory squash-merges the PR only if the review labeled it `factory-ready`. A diff over 60,000 bytes is never sent to the reviewer in part: it gets `needs-human`, so nothing merges that the reviewer did not see. **v2.2.1 and v2.2.0 send the reviewer only the first 60,000 bytes of a larger diff**, so with `auto_merge` on they can merge a change that was not read in full. Upgrade before you turn it on. If the merge fails, the PR gets `needs-human`. The merge uses `FACTORY_PAT` when the caller passes it, and the built-in token otherwise.
 
-Before turning it on for a repo, know what it removes: the only checks left are the target's gate and one reviewer call. A person no longer reads each change first. The reviewer has failed once on a clean change (a verdict was not produced), and a retry was added after that. Its PASS decisions have not been measured against past PRs.
+Before turning it on for a repo, know what it removes: the only checks left are the target's gate and one reviewer call. A person no longer reads each change first. The reviewer can fail to give a verdict on a clean change, so it gets a second attempt. Its PASS decisions have not been measured against past PRs.
 
 ## Versions
 
