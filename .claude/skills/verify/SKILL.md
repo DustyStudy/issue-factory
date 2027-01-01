@@ -90,11 +90,6 @@ python3 -m unittest discover -s tests   # sender check, stop messages, builder s
 
 ## Report
 
-Finish with `bash scripts/check.sh`: it prints only failing checks, so a pass is no output and exit 0. On a Windows checkout with CRLF line endings its shellcheck step fails with SC1017; lint LF copies instead, and CI's `Lint (shellcheck, ruff, compile)` job runs the script itself:
-
-```bash
-c=$(mktemp -d); for f in scripts/*.sh; do tr -d '\r' < "$f" > "$c/${f##*/}"; done
-shellcheck --severity=style "$c"/*.sh; echo "exit $?"; rm -rf "$c"   # exit 0
-```
+Finish with `bash scripts/check.sh`: it prints only failing checks, so a pass is no output and exit 0.
 
 Give the commands with their real output and exit codes, and name what wasn't run.
